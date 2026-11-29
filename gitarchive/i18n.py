@@ -353,7 +353,8 @@ _TRANSLATIONS = {
     "Установить…": "Install…",
     "Позже": "Later",
     "Не удалось открыть установщик": "Could not open installer",
-    "Проверенный установщик сохранён здесь: ": "The verified installer is saved here: "
+    "Проверенный установщик сохранён здесь: ": "The verified installer is saved here: ",
+    "Автообновление доступно только в установленной Windows-версии.": "Automatic updates are available only in the installed Windows version."
 }
 _REVERSE_TRANSLATIONS = {translated: original for original, translated in _TRANSLATIONS.items()}
 
