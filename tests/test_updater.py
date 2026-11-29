@@ -32,16 +32,16 @@ class VersionComparisonTests(unittest.TestCase):
         self.assertEqual(_version_tuple("0.2"), (0, 2, 0))
 
     def test_newer_release(self):
-        self.assertTrue(is_newer_version("v1.1", "1.0.0"))
+        self.assertTrue(is_newer_version("v1.2", "1.1.0"))
 
     def test_carbon_release_matches_application_version(self):
-        self.assertFalse(is_newer_version("v1.0", "1.0.0"))
+        self.assertFalse(is_newer_version("v1.0", "1.1.0"))
 
     def test_same_version_is_not_newer(self):
-        self.assertFalse(is_newer_version("v1.0.0", "1.0.0"))
+        self.assertFalse(is_newer_version("v1.1.0", "1.1.0"))
 
     def test_older_version_is_not_newer(self):
-        self.assertFalse(is_newer_version("0.9.9", "1.0.0"))
+        self.assertFalse(is_newer_version("1.0.9", "1.1.0"))
 
     def test_unsupported_version_rejected(self):
         with self.assertRaises(ValueError):
@@ -52,10 +52,10 @@ class VerifiedDownloadTests(unittest.TestCase):
     def make_release(self, payload):
         digest = hashlib.sha256(payload).hexdigest()
         return {
-            "tag_name": "v1.1",
+            "tag_name": "v1.2",
             "name": "Carbon II",
             "body": "Release notes",
-            "html_url": "https://github.com/MAKAKAIglitch/GitArchive/releases/tag/v1.1",
+            "html_url": "https://github.com/MAKAKAIglitch/GitArchive/releases/tag/v1.2",
             "draft": False,
             "prerelease": False,
             "assets": [{
@@ -63,7 +63,7 @@ class VerifiedDownloadTests(unittest.TestCase):
                 "state": "uploaded",
                 "size": len(payload),
                 "digest": f"sha256:{digest}",
-                "browser_download_url": "https://github.com/MAKAKAIglitch/GitArchive/releases/download/v1.1/GitArchive-Setup.exe",
+                "browser_download_url": "https://github.com/MAKAKAIglitch/GitArchive/releases/download/v1.2/GitArchive-Setup.exe",
             }],
         }
 
