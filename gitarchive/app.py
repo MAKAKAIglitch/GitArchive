@@ -2560,6 +2560,13 @@ class GitArchiveWindow(QMainWindow):
         QMessageBox.information(self, "GitArchive", tr("Настройки сохранены."))
 
     def check_for_updates(self, manual: bool = False) -> None:
+        if sys.platform != "win32" or not getattr(sys, "frozen", False):
+            if manual:
+                QMessageBox.information(
+                    self, APP_NAME,
+                    tr("Автообновление доступно только в установленной Windows-версии."),
+                )
+            return
         if self.update_worker is not None:
             return
         if not manual and not self.config.get("auto_update", True):
