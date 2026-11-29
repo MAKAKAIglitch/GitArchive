@@ -2604,6 +2604,7 @@ class GitArchiveWindow(QMainWindow):
         dialog = QMessageBox(self)
         dialog.setWindowTitle(tr("Доступно обновление GitArchive"))
         dialog.setIcon(QMessageBox.Icon.Information)
+        dialog.setTextFormat(Qt.TextFormat.PlainText)
         dialog.setText(f"{info.name}\n{info.tag}")
         notes = info.body.strip()
         if len(notes) > 5000:
