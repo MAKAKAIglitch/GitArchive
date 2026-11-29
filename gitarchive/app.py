@@ -13,8 +13,8 @@ from typing import Any
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QProcess, QProcessEnvironment, QLockFile, QRunnable, QStandardPaths, QThreadPool, Qt, QTimer, Signal, QEasingCurve, QPropertyAnimation
-from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPixmap, QTextCursor
+from PySide6.QtCore import QEvent, QObject, QProcess, QProcessEnvironment, QLockFile, QRunnable, QStandardPaths, QThreadPool, Qt, QTimer, Signal, QEasingCurve, QPropertyAnimation, QUrl
+from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPixmap, QTextCursor, QDesktopServices
 from .repository import archive_path, find_7zip, folder_size, human_size, parse_branch_refs, parse_git_url
 from .i18n import tr
 from .throttle import ProxyConfigurationError, ThrottledHttpProxy, normalize_download_limit
@@ -27,6 +27,7 @@ from .priority import (
     hide_qprocess_console,
 )
 from .lan import DEFAULT_PORT, LanPeerService, discover_local_peers, import_incoming_bundle
+from .updater import UpdateInfo, UpdateWorker
 
 from PySide6.QtSvg import QSvgRenderer
 
@@ -117,6 +118,8 @@ def defaults() -> dict:
         "theme": "system",
         "close_to_tray": True,
         "start_with_windows": False,
+        "auto_update": True,
+        "last_notified_update_tag": "",
         "proxy_enabled": False,
         "proxy_type": "SOCKS5",
         "proxy_host": "127.0.0.1",
@@ -1009,6 +1012,7 @@ class GitArchiveWindow(QMainWindow):
         self.size_cache: dict[str, int] = {}
         self.size_scan_running = False
         self.size_scan_ready = False
+        self.update_worker: UpdateWorker | None = None
         self.size_worker: SizeScan | None = None
         self.thread_pool = QThreadPool.globalInstance()
         self.lan_service = LanPeerService(data_dir())
@@ -1051,7 +1055,11 @@ class GitArchiveWindow(QMainWindow):
         self.sync_watchdog_timer = QTimer(self)
         self.sync_watchdog_timer.timeout.connect(self.check_sync_watchdog)
         self.sync_watchdog_timer.start(30000)
+        self.update_timer = QTimer(self)
+        self.update_timer.timeout.connect(self.check_for_updates)
+        self.update_timer.start(6 * 60 * 60 * 1000)
         QTimer.singleShot(1000, self.sync_all)
+        QTimer.singleShot(8000, self.check_for_updates)
 
     @property
     def core(self) -> Path:
@@ -1351,6 +1359,13 @@ class GitArchiveWindow(QMainWindow):
             self.theme.addItem(label, value)
         self.theme.setCurrentIndex(max(0, self.theme.findData(self.config["theme"])))
         form.addRow(tr("Тема"), self.theme)
+        self.auto_update = QCheckBox(tr("Автоматически проверять и скачивать обновления"))
+        self.auto_update.setChecked(bool(self.config.get("auto_update", True)))
+        form.addRow(tr("Обновления"), self.auto_update)
+        self.check_updates_button = QPushButton(tr("Проверить обновления сейчас"))
+        self.check_updates_button.setObjectName("Secondary")
+        self.check_updates_button.clicked.connect(lambda: self.check_for_updates(manual=True))
+        form.addRow("", self.check_updates_button)
         self.start_with_windows = QCheckBox(tr("Запускать вместе с Windows"))
         self.start_with_windows.setChecked(bool(self.config.get("start_with_windows", False)))
         form.addRow(tr("Автозапуск"), self.start_with_windows)
@@ -2515,6 +2530,7 @@ class GitArchiveWindow(QMainWindow):
             "background_memory_priority": str(self.memory_priority.currentData()),
             "theme": self.theme.currentData(),
             "start_with_windows": self.start_with_windows.isChecked(),
+            "auto_update": self.auto_update.isChecked(),
             "close_to_tray": self.close_to_tray.isChecked(),
             "proxy_enabled": self.proxy_enabled.isChecked(),
             "proxy_type": self.proxy_type.currentData(),
@@ -2539,7 +2555,75 @@ class GitArchiveWindow(QMainWindow):
         self.refresh()
         self.start_queued()
         self.log(tr("Настройки сохранены."))
+        if self.config.get("auto_update", True):
+            QTimer.singleShot(1000, self.check_for_updates)
         QMessageBox.information(self, "GitArchive", tr("Настройки сохранены."))
+
+    def check_for_updates(self, manual: bool = False) -> None:
+        if self.update_worker is not None:
+            return
+        if not manual and not self.config.get("auto_update", True):
+            return
+        self.check_updates_button.setEnabled(False)
+        worker = UpdateWorker(data_dir() / "updates")
+        self.update_worker = worker
+        worker.signals.completed.connect(
+            lambda info, error, is_manual=manual, current=worker:
+                self._update_check_finished(current, info, error, is_manual)
+        )
+        self.thread_pool.start(worker)
+
+    def _update_check_finished(
+        self, worker: UpdateWorker, info: UpdateInfo | None, error: str, manual: bool
+    ) -> None:
+        if self.update_worker is worker:
+            self.update_worker = None
+        self.check_updates_button.setEnabled(True)
+        if error:
+            self.log(tr("Проверка обновлений не удалась: ") + error)
+            if manual:
+                QMessageBox.warning(
+                    self, tr("Не удалось проверить обновления"),
+                    tr("GitArchive не смог проверить или безопасно загрузить обновление.") + "\n\n" + error,
+                )
+            return
+        if info is None:
+            if manual:
+                QMessageBox.information(
+                    self, APP_NAME, tr("Установлена последняя версия GitArchive.")
+                )
+            return
+
+        self.log(tr("Обновление загружено и проверено: ") + f"{info.name} ({info.tag})")
+        already_notified = self.config.get("last_notified_update_tag") == info.tag
+        if not manual and already_notified:
+            return
+        self.config["last_notified_update_tag"] = info.tag
+        save_config(self.config)
+
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle(tr("Доступно обновление GitArchive"))
+        dialog.setIcon(QMessageBox.Icon.Information)
+        dialog.setText(f"{info.name}\n{info.tag}")
+        notes = info.body.strip()
+        if len(notes) > 5000:
+            notes = notes[:5000] + "\n…"
+        dialog.setInformativeText(
+            tr("Обновление уже скачано в фоне и прошло проверку SHA-256.") +
+            ("\n\n" + notes if notes else "")
+        )
+        install_button = dialog.addButton(
+            tr("Установить…"), QMessageBox.ButtonRole.AcceptRole
+        )
+        dialog.addButton(tr("Позже"), QMessageBox.ButtonRole.RejectRole)
+        dialog.exec()
+        if dialog.clickedButton() is install_button:
+            installer_url = QUrl.fromLocalFile(str(info.installer_path))
+            if not QDesktopServices.openUrl(installer_url):
+                QMessageBox.warning(
+                    self, tr("Не удалось открыть установщик"),
+                    tr("Проверенный установщик сохранён здесь: ") + str(info.installer_path),
+                )
 
     def check_theme(self) -> None:
         if self.config.get("theme") == "system" and (self.dark != windows_dark_theme() or self.accent != windows_accent()):
