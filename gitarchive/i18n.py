@@ -339,7 +339,21 @@ _TRANSLATIONS = {
     "ГБ": "GB",
     "ТБ": "TB",
     "Нет вывода от Git": "No Git output",
-    "Git не отправлял вывод более 3 минут. Процесс ещё работает; это может быть ожидание сети, диска или локальная обработка объектов.": "Git has produced no output for more than 3 minutes. The process is still running; it may be waiting on the network, disk, or local object processing."
+    "Git не отправлял вывод более 3 минут. Процесс ещё работает; это может быть ожидание сети, диска или локальная обработка объектов.": "Git has produced no output for more than 3 minutes. The process is still running; it may be waiting on the network, disk, or local object processing.",
+    "Обновления": "Updates",
+    "Автоматически проверять и скачивать обновления": "Automatically check for and download updates",
+    "Проверить обновления сейчас": "Check for updates now",
+    "Проверка обновлений не удалась: ": "Update check failed: ",
+    "Не удалось проверить обновления": "Could not check for updates",
+    "GitArchive не смог проверить или безопасно загрузить обновление.": "GitArchive could not verify or safely download the update.",
+    "Установлена последняя версия GitArchive.": "You are using the latest version of GitArchive.",
+    "Обновление загружено и проверено: ": "Update downloaded and verified: ",
+    "Доступно обновление GitArchive": "GitArchive update available",
+    "Обновление уже скачано в фоне и прошло проверку SHA-256.": "The update has been downloaded in the background and passed SHA-256 verification.",
+    "Установить…": "Install…",
+    "Позже": "Later",
+    "Не удалось открыть установщик": "Could not open installer",
+    "Проверенный установщик сохранён здесь: ": "The verified installer is saved here: "
 }
 _REVERSE_TRANSLATIONS = {translated: original for original, translated in _TRANSLATIONS.items()}
 
