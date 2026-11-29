@@ -69,6 +69,8 @@ def _trusted_download_host(url: str) -> bool:
 
 def _read_release_metadata() -> dict[str, Any]:
     with _request(LATEST_RELEASE_API) as response:
+        if response.geturl() != LATEST_RELEASE_API:
+            raise ValueError("GitHub release metadata redirected unexpectedly")
         payload = response.read(2 * 1024 * 1024 + 1)
     if len(payload) > 2 * 1024 * 1024:
         raise ValueError("GitHub release metadata is unexpectedly large")
@@ -96,6 +98,8 @@ def check_and_download_update(download_dir: Path) -> UpdateInfo | None:
     )
     if asset is None:
         raise ValueError(f"Release does not contain {INSTALLER_NAME}")
+    if asset.get("state") != "uploaded":
+        raise ValueError("GitHub release installer is not fully uploaded")
 
     digest = str(asset.get("digest") or "")
     digest_match = re.fullmatch(r"sha256:([0-9a-fA-F]{64})", digest)
