@@ -82,7 +82,7 @@ class VerifiedDownloadTests(unittest.TestCase):
             self.assertEqual(result.installer_path.read_bytes(), payload)
 
     def test_hash_mismatch_rejects_download(self):
-        payload = b"modified installer bytes"
+        payload = b"tampered bytes"
         release = self.make_release(b"expected bytes")
         response = FakeResponse(
             payload,
