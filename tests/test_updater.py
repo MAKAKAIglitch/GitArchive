@@ -34,7 +34,7 @@ class VersionComparisonTests(unittest.TestCase):
     def test_newer_release(self):
         self.assertTrue(is_newer_version("v1.2", "1.1.0"))
 
-    def test_carbon_release_matches_application_version(self):
+    def test_carbon_release_is_older_than_current(self):
         self.assertFalse(is_newer_version("v1.0", "1.1.0"))
 
     def test_same_version_is_not_newer(self):
