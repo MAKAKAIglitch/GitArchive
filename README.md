@@ -31,6 +31,7 @@
 - Browse up to 250 commits from the local archive, inspect commit metadata and changed-file summaries, and export any selected commit as a ZIP snapshot.
 - Open a repository context menu with history, sync, open archive, restore, and remove-from-list actions. Removing a list entry never deletes the archive.
 - Optional current-user Windows startup and minimize-to-tray behavior.
+- Background stable-release checks and installer downloads, with GitHub SHA-256 verification and explicit user approval before installation.
 - Optional HTTP, HTTPS, SOCKS4 and SOCKS5 proxy settings for HTTPS Git remotes. SOCKS proxies use remote DNS resolution; proxy credentials are not stored. SSH remotes use the configured SSH transport and do not use Git's HTTP proxy setting.
 
 ## Supported Git servers
@@ -84,6 +85,16 @@ The context menu also provides sync, open archive folder, restore working copy, 
 Settings support HTTP, HTTPS, SOCKS4 and SOCKS5 proxies for HTTPS Git remotes. SOCKS4 uses `socks4a://` and SOCKS5 uses `socks5h://` so DNS resolution is delegated to the proxy. The proxy address and port are stored in the local app config; proxy authentication fields are not implemented. Git's `http.proxy` setting does not proxy SSH clone URLs.
 
 The Windows startup option writes a per-user Run entry (no administrator rights). Background startup starts directly in the tray. The close-to-tray option keeps the app running when the window is closed; use **Exit** in the tray menu to stop it.
+
+## Automatic updates
+
+GitArchive checks the latest stable GitHub Release shortly after startup and then every six hours. When a newer version is available, the installer is downloaded in the background while the application remains usable. Automatic checking and downloading can be disabled in **Settings → Updates**; **Check for updates now** remains available for a manual check.
+
+For security, the updater accepts only the exact `GitArchive-Setup.exe` asset from this repository's stable GitHub Release, requires the SHA-256 digest published by GitHub, checks the declared file size, downloads over HTTPS, and verifies the complete file before making it available. A missing digest, unexpected redirect, size mismatch, or hash mismatch rejects the update and leaves the existing installation untouched.
+
+The updater never silently runs an executable. After a verified download, GitArchive displays the **release name**, version, and release notes. Installation starts only after the user selects **Install** and opens the normal Inno Setup installer. The installer remains per-user and does not require administrator privileges. Repository archives and application settings are stored separately from the program files and are not removed by an update.
+
+The update check uses GitHub's latest-stable-release endpoint; drafts and prereleases are not installed. The application version is maintained in `gitarchive/__init__.py` and `installer/GitArchive.iss`; both must be updated together for each release.
 
 ## Background process resource priority
 
